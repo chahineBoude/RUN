@@ -12,6 +12,7 @@ public class Player : MonoBehaviour
     [Header("Components")]
     [SerializeField] private Rigidbody2D rb;
     [SerializeField] private PlayerInput playerInput;
+    [SerializeField] private Animator animator;
 
     [Header("Upper World Movement")]
     [SerializeField] private float speed = 5f;
@@ -63,6 +64,7 @@ public class Player : MonoBehaviour
     private void Update()
     {
         Flip();
+        Debug.Log(animator.GetBool("IsJumping"));
     }
 
     private void FixedUpdate()
@@ -170,6 +172,7 @@ public class Player : MonoBehaviour
     private void OnMove(InputValue value)
     {
         inputVector = value.Get<Vector2>();
+        animator.SetFloat("Move", Mathf.Abs(inputVector.x));
     }
 
     public void OnJump(InputValue value)
@@ -197,6 +200,7 @@ public class Player : MonoBehaviour
     private void CheckGrounded()
     {
         isGrounded = Physics2D.OverlapCircle(groundCheck.position, groundCheckRadius, groundLayer);
+        animator.SetBool("IsJumping", !isGrounded);
     }
 
     private void ApplyVariableGravity()

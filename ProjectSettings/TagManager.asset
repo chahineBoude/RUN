@@ -19,8 +19,8 @@ TagManager:
   - Player
   - InspectObject
   - PostProcessing
-  - 
-  - 
+  - UpperTerrain
+  - LowerTerrain
   - 
   - 
   - 

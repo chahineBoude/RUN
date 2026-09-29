@@ -31,8 +31,12 @@ public class Player : MonoBehaviour
     [Tooltip("Layers the player collides with while in each world")]
     [SerializeField] private LayerMask upperWorldLayers;
     [SerializeField] private LayerMask lowerWorldLayers;
-    [Tooltip("Where the lower world sits relative to the upper one. (0,0) = worlds overlap, no teleport.")]
-    [SerializeField] private Vector2 lowerWorldOffset = new Vector2(0f, -20f);
+    [SerializeField] private LayerMask upperGroundLayer;
+    [SerializeField] private LayerMask lowerGroundLayer;
+    [Tooltip("How far the player can raycast to detect world boundaries.")]
+    [SerializeField] float raycastSearchDistance = 20f;
+    [Tooltip("How far below the upper ground surface the player spawns when switching to Lower World")]
+    [SerializeField] private float lowerWorldSpawnDepth = 1.5f;
     [SerializeField] private float switchCooldown = 0.3f;
     [SerializeField] private float switchCheckRadius = 0.3f;
 
@@ -125,21 +129,42 @@ public class Player : MonoBehaviour
     private void SwitchWorld()
     {
         if (Time.time - lastSwitchTime < switchCooldown) return;
-        WorldState newWorld = CurrentWorld == WorldState.UpperWorld ? WorldState.LowerWorld : WorldState.UpperWorld;
-        Vector2 offset = newWorld == WorldState.UpperWorld ? -lowerWorldOffset : lowerWorldOffset;
-        Vector2 newPosition = rb.position + offset;
-        LayerMask targetLayers = newWorld == WorldState.UpperWorld ? upperWorldLayers : lowerWorldLayers;
-        if (Physics2D.OverlapCircle(newPosition, switchCheckRadius, targetLayers))
-            return;
 
-        lastSwitchTime = Time.time;
-        rb.position = newPosition;
-        transform.position = newPosition;
+        WorldState newWorld = CurrentWorld == WorldState.UpperWorld ? WorldState.LowerWorld : WorldState.UpperWorld;
+        Vector2 targetPos = GetDynamicWorldOffset(newWorld == WorldState.UpperWorld);
+
+        rb.position = targetPos;
+        transform.position = targetPos;
 
         if (newWorld == WorldState.UpperWorld)
             rb.linearVelocity = new Vector2(rb.linearVelocity.x, 0f);
 
         SetWorld(newWorld);
+
+        lastSwitchTime = Time.time;
+    }
+    private Vector2 GetDynamicWorldOffset(bool isSwitchingToUpperWorld)
+    {
+        if (isSwitchingToUpperWorld)
+        {
+            Vector2 rayStart = new Vector2(rb.position.x, rb.position.y + raycastSearchDistance);
+            RaycastHit2D hit = Physics2D.Raycast(rayStart, Vector2.down, raycastSearchDistance * 2f, upperGroundLayer);
+            if (hit.collider != null)
+            {
+                float playerHeightOffset = rb.position.y - groundCheck.position.y;
+                return new Vector2(rb.position.x, hit.point.y + playerHeightOffset);
+            }
+        }
+        else
+        {
+            Vector2 rayStart = new Vector2(rb.position.x, rb.position.y - raycastSearchDistance);
+            RaycastHit2D hit = Physics2D.Raycast(rayStart, Vector2.up, raycastSearchDistance * 2, upperGroundLayer);
+            if (hit.collider != null)
+            {
+                return new Vector2(rb.position.x, hit.point.y - lowerWorldSpawnDepth);
+            }
+        }
+        return rb.position;
     }
 
     private void OnMove(InputValue value)

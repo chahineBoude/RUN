@@ -1,0 +1,36 @@
+using UnityEngine;
+
+public class PlayerWallSlideState : PlayerState
+{
+    private float wallSlideSpeed = -3f;
+    public PlayerWallSlideState(Player player) : base(player) { }
+
+    public override void Enter()
+    {
+        animator.SetBool("WallGrabbing", true);
+    }
+
+    public override void Update()
+    {
+        base.Update();
+        /*if (JumpPressed)
+        {
+            
+        } */
+
+        if (!player.isTouchingWall || player.isGrounded ||(InputVector.x > 0.1f && player.faceDirection == -1) || (InputVector.x < -0.1f && player.faceDirection == 1))
+            player.ChangeState(player.upperIdleState);
+    }
+
+    public override void FixedUpdate()
+    {
+        base.FixedUpdate();
+        rb.linearVelocity = new Vector2(0, wallSlideSpeed);
+    }
+
+    public override void Exit()
+    {
+        animator.SetBool("WallGrabbing", false);
+    }
+
+}

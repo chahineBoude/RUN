@@ -10,6 +10,7 @@ public class Player : MonoBehaviour
     public PlayerUpperWorldMoveState upperMoveState;
     public PlayerLowerWorldState lowerWorldState;
     public PlayerWallSlideState wallSlideState;
+    public PlayerWallJumpState wallJumpState;
 
     [Header("Components")]
     public Rigidbody2D rb;
@@ -48,6 +49,10 @@ public class Player : MonoBehaviour
     public LayerMask wallLayer;
     public bool isTouchingWall;
 
+    [Header("Wall Jump")]
+    public Vector2 wallJumpForce = new Vector2(5f, 1f);
+    public float wallJumpDuration = 0.2f;
+
     [HideInInspector] public bool isGrounded;
     [HideInInspector] public Vector2 inputVector;
     [HideInInspector] public bool jumpPressed;
@@ -64,6 +69,7 @@ public class Player : MonoBehaviour
         upperMoveState = new PlayerUpperWorldMoveState(this);
         lowerWorldState = new PlayerLowerWorldState(this);
         wallSlideState = new PlayerWallSlideState(this);
+        wallJumpState = new PlayerWallJumpState(this);
     }
 
     private void Start()

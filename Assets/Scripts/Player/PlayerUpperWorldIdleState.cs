@@ -25,6 +25,25 @@ public class PlayerUpperWorldIdleState : PlayerState
         rb.linearVelocity = new Vector2(0, rb.linearVelocity.y);
     }
 
+    public override void FixedUpdate()
+    {
+        base.FixedUpdate();
+        player.ApplyVariableGravity();
+
+        if (player.jumpPressed && player.isGrounded)
+        {
+            animator.SetBool("IsJumping", true);
+            player.rb.linearVelocity = new Vector2(player.rb.linearVelocity.x, player.jumpForce);
+            player.jumpPressed = false;
+        }
+        else if (player.jumpReleased && player.rb.linearVelocity.y > 0)
+        {
+            animator.SetBool("IsJumping", false);
+            player.rb.linearVelocity = new Vector2(player.rb.linearVelocity.x, player.rb.linearVelocity.y * player.fallMultiplier);
+            player.jumpReleased = false;
+        }
+    }
+
     public override void Exit()
     {
         animator.SetBool("IsIdle", false);

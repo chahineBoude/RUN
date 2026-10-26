@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Unity.Cinemachine;
 
 public class Player : MonoBehaviour
 {
@@ -39,8 +40,6 @@ public class Player : MonoBehaviour
     public LayerMask lowerWorldLayers;
     public LayerMask upperGroundLayer;
     public LayerMask lowerGroundLayer;
-    public float raycastSearchDistance = 20f;
-    public float lowerWorldSpawnDepth = 1.5f;
     public float switchCooldown = 0.3f;
 
     [Header("Wall Check")]
@@ -59,6 +58,7 @@ public class Player : MonoBehaviour
     [HideInInspector] public bool jumpReleased;
     [HideInInspector] public int faceDirection = 1;
     [HideInInspector] public bool hasKey = false;
+    [HideInInspector] public SwitchPoint currentSwitchPoint;
 
     private float lastSwitchTime = -Mathf.Infinity;
     public bool isUpperWorld = true;
@@ -113,48 +113,32 @@ public class Player : MonoBehaviour
 
     private void SwitchWorld()
     {
-        if (Time.time - lastSwitchTime < switchCooldown) return;
+        if( currentSwitchPoint == null && Time.time - lastSwitchTime < switchCooldown) return;
 
         isUpperWorld = !isUpperWorld;
-        Vector2 targetPos = GetDynamicWorldOffset(isUpperWorld);
+
+        Vector2 targetPos = currentSwitchPoint.teleportLocation.position;
+
         rb.position = targetPos;
         transform.position = targetPos;
 
+        CinemachineCamera cam = FindAnyObjectByType<CinemachineCamera>();
+        if(cam != null) cam.PreviousStateIsValid = false;
+
         if (isUpperWorld)
         {
-            rb.linearVelocity = new Vector2(rb.linearVelocity.x, 0f);
+            rb.linearVelocity = new Vector2(rb.linearVelocity.x, 0);
             rb.excludeLayers = upperWorldLayers;
             ChangeState(upperIdleState);
         }
         else
         {
+            rb.linearVelocity = Vector2.zero;
             rb.excludeLayers = lowerWorldLayers;
             ChangeState(lowerWorldState);
         }
 
-        lastSwitchTime = Time.time;
-    }
-
-    private Vector2 GetDynamicWorldOffset(bool isSwitchingToUpperWorld)
-    {
-        // Existing raycast logic remains exactly the same here
-        if (isSwitchingToUpperWorld)
-        {
-            Vector2 rayStart = new Vector2(rb.position.x, rb.position.y + raycastSearchDistance);
-            RaycastHit2D hit = Physics2D.Raycast(rayStart, Vector2.down, raycastSearchDistance * 2f, upperGroundLayer);
-            if (hit.collider != null)
-            {
-                float playerHeightOffset = rb.position.y - groundCheck.position.y;
-                return new Vector2(rb.position.x, hit.point.y + playerHeightOffset);
-            }
-        }
-        else
-        {
-            Vector2 rayStart = new Vector2(rb.position.x, rb.position.y - raycastSearchDistance);
-            RaycastHit2D hit = Physics2D.Raycast(rayStart, Vector2.up, raycastSearchDistance * 2, upperGroundLayer);
-            if (hit.collider != null) return new Vector2(rb.position.x, hit.point.y - lowerWorldSpawnDepth);
-        }
-        return rb.position;
+        lastSwitchTime = Time.time; 
     }
 
     private void Flip()

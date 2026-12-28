@@ -933,7 +933,7 @@ Transform:
   m_GameObject: {fileID: 593486942}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 29.79, y: 3.88, z: -10}
+  m_LocalPosition: {x: 16.35, y: 14.52, z: -10}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -6531,8 +6531,8 @@ Transform:
   m_GameObject: {fileID: 1180793344}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 21.4398, y: 6.6928, z: 0}
-  m_LocalScale: {x: 0.7996, y: 12.5745, z: 1}
+  m_LocalPosition: {x: 21.4398, y: 8.1071, z: 0}
+  m_LocalScale: {x: 0.7996, y: 9.746495, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 203670283}
@@ -7179,7 +7179,7 @@ Transform:
   m_GameObject: {fileID: 1398473654}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 29.79, y: 3.88, z: -10}
+  m_LocalPosition: {x: 16.35, y: 14.52, z: -10}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -12952,10 +12952,10 @@ MonoBehaviour:
   chainLength: 10
   visionRange: 12
   eyeOffset: {x: 0, y: 0}
-  requireLineOfSight: 0
+  requireLineOfSight: 1
   obstacleLayers:
     serializedVersion: 2
-    m_Bits: 0
+    m_Bits: 8512
   loseSightTime: 3
   ignorePlayerInLowerWorld: 1
   speed: 4
@@ -12963,6 +12963,9 @@ MonoBehaviour:
   escapeSpeed: 10
   runAwayDirection: {x: 1, y: 0}
   spriteFacesRight: 1
+  cinemachineCam: {fileID: 0}
+  cameraPanTime: 1.2
+  escapeRunTime: 3
   contactDamage: 1
   debugLogs: 1
 --- !u!58 &2025425155
@@ -13383,12 +13386,12 @@ PrefabInstance:
     - target: {fileID: 1865938915375051426, guid: 3c02ac99ebd71b24cb0f7c53261c4241,
         type: 3}
       propertyPath: m_LocalPosition.x
-      value: 29.79
+      value: 16.35
       objectReference: {fileID: 0}
     - target: {fileID: 1865938915375051426, guid: 3c02ac99ebd71b24cb0f7c53261c4241,
         type: 3}
       propertyPath: m_LocalPosition.y
-      value: 3.88
+      value: 14.52
       objectReference: {fileID: 0}
     - target: {fileID: 1865938915375051426, guid: 3c02ac99ebd71b24cb0f7c53261c4241,
         type: 3}

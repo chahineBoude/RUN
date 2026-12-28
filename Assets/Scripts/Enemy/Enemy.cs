@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using Unity.Cinemachine;
 
 [RequireComponent(typeof(Rigidbody2D), typeof(LineRenderer))]
 public class Enemy : MonoBehaviour
@@ -18,7 +19,7 @@ public class Enemy : MonoBehaviour
     public Vector2 eyeOffset = Vector2.zero;
     public bool requireLineOfSight = false;
     public LayerMask obstacleLayers;                   // only used if requireLineOfSight is on (pick Ground layers only)
-    public float loseSightTime = 3f;                   // seconds out of sight before giving up the chase
+    public float loseSightTime = 2f;                   // seconds out of sight before giving up the chase
     public bool ignorePlayerInLowerWorld = true;
 
     [Header("Movement settings")]
@@ -28,6 +29,10 @@ public class Enemy : MonoBehaviour
     public Vector2 runAwayDirection = Vector2.right;
     public bool spriteFacesRight = true;
 
+    [Header("Escape cinematic")]
+    [SerializeField] private CinemachineCamera cinemachineCam; 
+    public float cameraPanTime = 1.2f;  
+    public float escapeRunTime = 3f;  
     [Header("Combat")]
     public int contactDamage = 1;
 
@@ -44,6 +49,7 @@ public class Enemy : MonoBehaviour
     private Vector2 lastSeenPos;
     private float lastSeenTime;
     private bool warnedNoPlayer;
+    private readonly RaycastHit2D[] sightHits = new RaycastHit2D[8];
 
     private void Awake()
     {
@@ -58,22 +64,12 @@ public class Enemy : MonoBehaviour
             tetherPoint = tether.transform;
         }
 
-        // A reference to the prefab ASSET (not the scene object) would point at a player that never moves
         if (player != null && !player.gameObject.scene.IsValid())
         {
             Debug.LogWarning($"{name}: the Player field points at a prefab asset, not the scene object. Ignoring it and searching the scene instead.", this);
             player = null;
         }
-
-        if (rb.bodyType == RigidbodyType2D.Static)
-            Debug.LogError($"{name}: Rigidbody2D is Static, so the enemy can never move.", this);
-        if (chainLength <= 0.5f)
-            Debug.LogWarning($"{name}: chainLength is {chainLength}. The enemy is pinned to its tether.", this);
-        if (visionRange <= 0f)
-            Debug.LogWarning($"{name}: visionRange is {visionRange}. The enemy will never see the player.", this);
-        if (((Vector2)transform.position - (Vector2)tetherPoint.position).magnitude > chainLength)
-            Debug.LogWarning($"{name}: starts farther from its tether than chainLength, so it will be snapped back.", this);
-
+        
         lineRenderer.positionCount = 2;
         lineRenderer.useWorldSpace = true;
         lineRenderer.startWidth = 0.1f;
@@ -150,10 +146,28 @@ public class Enemy : MonoBehaviour
 
         if ((target - eye).sqrMagnitude > visionRange * visionRange) return false;
 
-        if (requireLineOfSight && Physics2D.Linecast(eye, target, obstacleLayers).collider != null)
-            return false;
+        bool blocked = requireLineOfSight && IsLineBlocked(eye, target);
 
-        return true;
+        if (debugLogs) Debug.DrawLine(eye, target, blocked ? Color.red : Color.green);
+
+        return !blocked;
+    }
+
+    private bool IsLineBlocked(Vector2 from, Vector2 to)
+    {
+        ContactFilter2D filter = new ContactFilter2D();
+        filter.SetLayerMask(obstacleLayers);
+        filter.useTriggers = false; 
+
+        int count = Physics2D.Linecast(from, to, filter, sightHits);
+        for (int i = 0; i < count; i++)
+        {
+            Collider2D col = sightHits[i].collider;
+            if (col.transform.IsChildOf(transform)) continue;        
+            if (col.transform.IsChildOf(player.transform)) continue; 
+            return true;
+        }
+        return false;
     }
 
     // ---------- Roaming ----------
@@ -168,7 +182,6 @@ public class Enemy : MonoBehaviour
             roamDir = choice == 0 ? 0f : (choice == 1 ? -1f : 1f); // idle, left, or right
         }
 
-        // Turn around at the end of the chain
         if (AtChainEnd(roamDir)) roamDir = -roamDir;
 
         rb.linearVelocity = new Vector2(roamDir * speed, rb.linearVelocity.y);
@@ -182,16 +195,12 @@ public class Enemy : MonoBehaviour
         float dx = lastSeenPos.x - rb.position.x;
         float dir = Mathf.Abs(dx) < 0.1f ? 0f : Mathf.Sign(dx);
 
-        // Pull against the chain, don't push into it
         if (AtChainEnd(dir)) dir = 0f;
 
         rb.linearVelocity = new Vector2(dir * speed * chaseSpeedMultiplier, rb.linearVelocity.y);
         Face(dir);
     }
 
-    // ---------- Chain ----------
-
-    // How far left/right of the tether the enemy can be at its current height
     private float HorizontalReach()
     {
         float dy = rb.position.y - tetherPoint.position.y;
@@ -239,20 +248,45 @@ public class Enemy : MonoBehaviour
     {
         if (!isChained) return;
 
-        isChained = false;
-        lineRenderer.enabled = false;
+        isChained = false; // stops the AI and the contact damage straight away
+        rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
         StartCoroutine(RunawaySequence());
     }
 
     private IEnumerator RunawaySequence()
     {
-        rb.linearVelocity = new Vector2(0, 5f);
+        Player freedBy = player != null ? player : FindAnyObjectByType<Player>();
+        if (cinemachineCam == null) cinemachineCam = FindAnyObjectByType<CinemachineCamera>();
+
+        Transform originalTarget = cinemachineCam != null ? cinemachineCam.Target.TrackingTarget : null;
+
+        // 1. Lock the player and pan the camera to the enemy
+        if (freedBy != null) freedBy.SetControlLocked(true);
+        if (cinemachineCam != null) cinemachineCam.Target.TrackingTarget = transform;
+        yield return new WaitForSeconds(cameraPanTime);
+
+        // 2. The chain breaks, the enemy hops, then runs away
+        lineRenderer.enabled = false;
+        rb.linearVelocity = new Vector2(0f, 5f);
         yield return new WaitForSeconds(0.5f);
 
         gameObject.layer = LayerMask.NameToLayer("Default");
-        rb.linearVelocity = new Vector2(runAwayDirection.x * escapeSpeed, rb.linearVelocity.y);
+        Face(runAwayDirection.x);
 
-        yield return new WaitForSeconds(3f);
+        float t = 0f;
+        while (t < escapeRunTime)
+        {
+            rb.linearVelocity = new Vector2(runAwayDirection.x * escapeSpeed, rb.linearVelocity.y);
+            t += Time.fixedDeltaTime;
+            yield return new WaitForFixedUpdate();
+        }
+
+        // 3. Camera goes back to the player
+        if (cinemachineCam != null) cinemachineCam.Target.TrackingTarget = originalTarget;
+        yield return new WaitForSeconds(cameraPanTime);
+
+        // 4. Give control back and remove the enemy
+        if (freedBy != null) freedBy.SetControlLocked(false);
         Destroy(gameObject);
     }
 
@@ -266,7 +300,7 @@ public class Enemy : MonoBehaviour
         if (!isChained) return;
 
         if (collision.gameObject.TryGetComponent(out Player p) && p.health != null)
-            p.health.ChangeHealth(-contactDamage); // Health ignores the hit while invincible
+            p.health.ChangeHealth(-contactDamage); 
     }
 
     // ---------- Editor helpers ----------

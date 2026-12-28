@@ -70,6 +70,8 @@ public class Player : MonoBehaviour
     private Coroutine invincibilityCoroutine;
     public float iFrameDuration = 1f;
     public float deathFadeDuration = 1.5f;
+    public bool IsControlLocked { get; private set; }
+
 
     private void Awake()
     {
@@ -191,10 +193,34 @@ public class Player : MonoBehaviour
         animator.SetFloat("yVelocity", rb.linearVelocity.y);
     }
 
+    public void SetControlLocked(bool locked)
+    {
+        if (!locked && currentState == deathState) return;
+        if (IsControlLocked == locked) return;
+        IsControlLocked = locked;
+        if (locked)
+        {
+            inputVector = Vector2.zero;
+            jumpPressed = false;
+            jumpReleased = false;
+        }
+        else if (playerInput != null && playerInput.actions != null)
+        {
+            InputAction move = playerInput.actions.FindAction("Move");
+            if (move != null) inputVector = move.ReadValue<Vector2>();
+        }
+
+    }
+
     // Input Handling
-    private void OnMove(InputValue value) { inputVector = value.Get<Vector2>(); }
+    private void OnMove(InputValue value)
+    {
+        if (IsControlLocked) return;
+        inputVector = value.Get<Vector2>();
+    }
     public void OnJump(InputValue value)
     {
+        if (IsControlLocked) return;
         if (value.isPressed)
         {
             if (isGrounded || isTouchingWall)
@@ -206,10 +232,14 @@ public class Player : MonoBehaviour
         else if (rb.linearVelocity.y > 0) { jumpReleased = true; }
     }
 
-    private void OnSwitchWorld(InputValue value) { if (value.isPressed) SwitchWorld(); }
+    private void OnSwitchWorld(InputValue value)
+    {
+        if (IsControlLocked) return;
+        if (value.isPressed) SwitchWorld();
+    }
     private void OnInteract(InputValue value)
     {
-        if (!value.isPressed) return;
+        if (IsControlLocked || !value.isPressed) return;
         Collider2D[] colliders = Physics2D.OverlapCircleAll(rb.position, 1f);
         foreach (var collider in colliders)
         {
@@ -222,7 +252,7 @@ public class Player : MonoBehaviour
     {
         ChangeState(hurtState);
         if (invincibilityCoroutine != null) StopCoroutine(invincibilityCoroutine);
-        StartCoroutine(InvincibilityRoutine());
+        invincibilityCoroutine = StartCoroutine(InvincibilityRoutine());
     }
 
     private void Die()

@@ -14,7 +14,7 @@ public class PlayerWallJumpState : PlayerState
         player.jumpReleased = false;
         wallJumpDirection = -player.faceDirection;
         wallJumpTimer = player.wallJumpDuration;
-        player.rb.linearVelocity = new Vector2(wallJumpDirection * player.wallJumpForce.x, player.wallJumpForce.y);
+        player.rb.linearVelocity = new Vector2(wallJumpDirection * player.wallJumpForce.x, player.wallJumpForce.y * player.GravityDirection);
     }
 
     public override void Update()

@@ -28,7 +28,7 @@ public class PlayerWallSlideState : PlayerState
     public override void FixedUpdate()
     {
         base.FixedUpdate();
-        rb.linearVelocity = new Vector2(0, wallSlideSpeed);
+        rb.linearVelocity = new Vector2(0, wallSlideSpeed * player.GravityDirection);
     }
 
     public override void Exit()

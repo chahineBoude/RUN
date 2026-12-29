@@ -21,15 +21,14 @@ public class PlayerHurtState : PlayerState
         hurtTimer -= Time.deltaTime;
         if (hurtTimer <= 0f)
         {
-            player.ChangeState(player.isUpperWorld ? player.upperIdleState : player.lowerWorldState);
+            player.ChangeState(player.upperIdleState);
         }
     }
 
     public override void FixedUpdate()
     {
         base.FixedUpdate();
-        if (player.isUpperWorld)
-            player.ApplyVariableGravity();
+        player.ApplyVariableGravity();
     }
 
     public override void Exit()

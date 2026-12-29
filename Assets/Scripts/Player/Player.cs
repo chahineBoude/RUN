@@ -9,7 +9,6 @@ public class Player : MonoBehaviour
     public PlayerState currentState;
     public PlayerUpperWorldIdleState upperIdleState;
     public PlayerUpperWorldMoveState upperMoveState;
-    public PlayerLowerWorldState lowerWorldState;
     public PlayerWallSlideState wallSlideState;
     public PlayerWallJumpState wallJumpState;
     public PlayerHurtState hurtState;
@@ -49,7 +48,8 @@ public class Player : MonoBehaviour
     [Header("Wall Check")]
     public Transform wallCheck;
     public float wallCheckRadius = 0.2f;
-    public LayerMask wallLayer;
+    public LayerMask upperWallLayer;
+    public LayerMask lowerWallLayer;
     public bool isTouchingWall;
 
     [Header("Wall Jump")]
@@ -66,6 +66,7 @@ public class Player : MonoBehaviour
 
     private float lastSwitchTime = -Mathf.Infinity;
     public bool isUpperWorld = true;
+    public float GravityDirection => isUpperWorld ? 1f : -1f;
     private CinemachineCamera cinemachineCam;
     private Coroutine invincibilityCoroutine;
     public float iFrameDuration = 1f;
@@ -77,7 +78,6 @@ public class Player : MonoBehaviour
     {
         upperIdleState = new PlayerUpperWorldIdleState(this);
         upperMoveState = new PlayerUpperWorldMoveState(this);
-        lowerWorldState = new PlayerLowerWorldState(this);
         wallSlideState = new PlayerWallSlideState(this);
         wallJumpState = new PlayerWallJumpState(this);
         hurtState = new PlayerHurtState(this);
@@ -87,7 +87,7 @@ public class Player : MonoBehaviour
 
     private void Start()
     {
-        rb.gravityScale = normalGravity;
+        rb.gravityScale = normalGravity * GravityDirection;
         cinemachineCam = FindAnyObjectByType<CinemachineCamera>();
         ChangeState(upperIdleState);
     }
@@ -133,14 +133,18 @@ public class Player : MonoBehaviour
 
     private void CheckGrounded()
     {
-        isGrounded = Physics2D.OverlapCircle(groundCheck.position, groundCheckRadius, groundLayer);
+        LayerMask activeGroundLayer = isUpperWorld ? upperGroundLayer : lowerGroundLayer;
+        if (activeGroundLayer.value == 0) activeGroundLayer = groundLayer;
+
+        isGrounded = Physics2D.OverlapCircle(groundCheck.position, groundCheckRadius, activeGroundLayer);
     }
 
     public void ApplyVariableGravity()
     {
-        if (rb.linearVelocity.y < -0.1f) rb.gravityScale = fallGravity;
-        else if (rb.linearVelocity.y > 0.1f) rb.gravityScale = jumpGravity;
-        else rb.gravityScale = normalGravity;
+        float relativeVelY = rb.linearVelocity.y * GravityDirection;
+        if (relativeVelY < -0.1f) rb.gravityScale = fallGravity * GravityDirection;
+        else if (relativeVelY > 0.1f) rb.gravityScale = jumpGravity * GravityDirection;
+        else rb.gravityScale = normalGravity * GravityDirection;
     }
 
     private void SwitchWorld()
@@ -157,18 +161,17 @@ public class Player : MonoBehaviour
 
         if (cinemachineCam != null) cinemachineCam.PreviousStateIsValid = false;
 
-        if (isUpperWorld)
-        {
-            rb.linearVelocity = new Vector2(rb.linearVelocity.x, 0);
-            rb.excludeLayers = upperWorldLayers;
-            ChangeState(upperIdleState);
-        }
-        else
-        {
-            rb.linearVelocity = Vector2.zero;
-            rb.excludeLayers = lowerWorldLayers;
-            ChangeState(lowerWorldState);
-        }
+        rb.linearVelocity = new Vector2(rb.linearVelocity.x, 0f);
+        rb.excludeLayers = isUpperWorld ? upperWorldLayers : lowerWorldLayers;
+        rb.gravityScale = normalGravity * GravityDirection;
+
+        isGrounded = false;
+        jumpPressed = false;
+        jumpReleased = false;
+        isTouchingWall = false;
+
+        Flip();
+        ChangeState(upperIdleState);
 
         lastSwitchTime = Time.time;
     }
@@ -177,12 +180,13 @@ public class Player : MonoBehaviour
     {
         if (inputVector.x > 0.1f) faceDirection = 1;
         else if (inputVector.x < -0.1f) faceDirection = -1;
-        transform.localScale = new Vector3(faceDirection, 1, 1);
+        transform.localScale = new Vector3(faceDirection, GravityDirection, 1);
     }
 
     void CheckForWalls()
     {
-        isTouchingWall = Physics2D.OverlapCircle(wallCheck.position, wallCheckRadius, wallLayer);
+        LayerMask activeWallLayer = isUpperWorld ? upperWallLayer : lowerWallLayer;
+        isTouchingWall = Physics2D.OverlapCircle(wallCheck.position, wallCheckRadius, activeWallLayer);
     }
 
     void HandleAnimations()
@@ -190,7 +194,7 @@ public class Player : MonoBehaviour
         animator.SetFloat("Move", Mathf.Abs(inputVector.x));
         animator.SetBool("IsGrounded", isGrounded);
         animator.SetBool("IsJumping", !isGrounded);
-        animator.SetFloat("yVelocity", rb.linearVelocity.y);
+        animator.SetFloat("yVelocity", rb.linearVelocity.y * GravityDirection);
     }
 
     public void SetControlLocked(bool locked)
@@ -229,7 +233,7 @@ public class Player : MonoBehaviour
                 jumpReleased = false;
             }
         }
-        else if (rb.linearVelocity.y > 0) { jumpReleased = true; }
+        else if (rb.linearVelocity.y * GravityDirection > 0) { jumpReleased = true; }
     }
 
     private void OnSwitchWorld(InputValue value)
